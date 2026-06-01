@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('');
 });
 
-test('gate: with draft autosave OFF the Snapshots trigger is disabled and the privacy hint is exposed', async ({
+test('gate: with draft autosave OFF the disabled trigger is paired with a one-click enable CTA that flips persistence in place', async ({
   page,
 }) => {
   await loadSampleResume(page);
@@ -56,6 +56,27 @@ test('gate: with draft autosave OFF the Snapshots trigger is disabled and the pr
     'aria-label',
     /Enable Remember this resume on this device to use snapshots/i,
   );
+
+  // #255: instead of dead-end "go enable it above" copy, the off-gate now
+  // offers a LIVE call-to-action that flips the same #32 opt-in in place.
+  const cta = page.getByRole('button', { name: /Enable to start saving versions/i });
+  await expect(cta).toBeVisible();
+  await expect(cta).toBeEnabled();
+
+  // The privacy note must spell out that this turns on device storage —
+  // the friendly label can't smuggle the user into persistence. The copy is
+  // unique to the CTA note (the checkbox hint phrases it differently), so a
+  // text match is unambiguous.
+  await expect(
+    page.getByText(/turns on .*Remember this resume.* — it saves your Markdown to this browser/i),
+  ).toBeVisible();
+
+  // Clicking the CTA flips draftEnabled true, so the Snapshots trigger goes
+  // live (no longer disabled) and the popover can open.
+  await cta.click();
+  await expect(trigger).toBeEnabled();
+  await trigger.click();
+  await expect(page.getByRole('dialog', { name: /Save snapshot/i })).toBeVisible();
 });
 
 test('save round-trip: snapshot the sample, replace the body, then Load restores it', async ({

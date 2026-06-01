@@ -35,6 +35,14 @@ interface SnapshotsMenuProps {
   onLoad: (snapshot: ResumeSnapshot) => void;
   /** Delete a snapshot by id. */
   onDelete: (id: string) => void;
+  /**
+   * Flip the #32 draft-persistence opt-in ON from the off-gate CTA. This is
+   * the SAME handler the "Remember this resume on this device" checkbox
+   * calls — the parent owns the single source of truth, so the in-place
+   * CTA here never introduces a parallel flag. When omitted the off-gate
+   * renders without the CTA (e.g. a host that has no enable affordance).
+   */
+  onEnable?: () => void;
 }
 
 /**
@@ -72,6 +80,7 @@ export default function SnapshotsMenu({
   onSave,
   onLoad,
   onDelete,
+  onEnable,
 }: SnapshotsMenuProps) {
   const [open, setOpen] = useState(false);
   /* The inline name input. We seed it from `suggestedName` every time the
@@ -160,13 +169,21 @@ export default function SnapshotsMenu({
   /* Off-gate path: render a DISABLED trigger so the affordance is
      discoverable but inert. The native `title` attribute provides the
      "enable Remember this resume…" hint on hover/long-press; we also wire
-     it into aria-describedby so AT users get the same message. The
+     it into aria-label so AT users get the same message. The
      zero-state collapse from #112 applies here too — a disabled,
-     never-saved trigger reads as an icon button rather than `Snapshots (0)`. */
+     never-saved trigger reads as an icon button rather than `Snapshots (0)`.
+
+     #255: when the parent supplies `onEnable`, we follow the inert trigger
+     with a LIVE call-to-action that flips the same #32 draft-persistence
+     opt-in in place — no need to scroll back up to the checkbox. The CTA
+     copy spells out the consent explicitly (it turns on device storage and
+     saves your Markdown to this browser) and keeps the reciprocal — that
+     turning it off later deletes the saved copy — reachable, so the friendly
+     label never smuggles the user into persistence. */
   if (!enabled) {
     const hint = 'Enable Remember this resume on this device to use snapshots.';
     return (
-      <div className="snapshots-menu">
+      <div className="snapshots-menu snapshots-menu--off">
         <button
           type="button"
           className={`${triggerClass} snapshots-menu__trigger--disabled`}
@@ -179,6 +196,23 @@ export default function SnapshotsMenu({
           {hasSnapshots && <>{triggerLabel}</>}
           {hasSnapshots && <Icon name="chevron-down" size={14} />}
         </button>
+        {onEnable && (
+          <div className="snapshots-menu__cta">
+            <button
+              type="button"
+              className="btn btn--primary snapshots-menu__cta-btn"
+              onClick={onEnable}
+            >
+              <Icon name="layers" size={14} />
+              Enable to start saving versions
+            </button>
+            <p className="snapshots-menu__cta-note">
+              This turns on <strong>Remember this resume on this device</strong> — it saves your
+              Markdown to this browser&rsquo;s local storage. Turning it off later deletes the saved
+              copy.
+            </p>
+          </div>
+        )}
       </div>
     );
   }
