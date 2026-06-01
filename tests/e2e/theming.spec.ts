@@ -379,6 +379,56 @@ test('activating a tag chip hides the curated row (#183)', async ({ page }) => {
   await expect(curated).toHaveCount(0);
 });
 
+/**
+ * Inline theme stepper (#254). The desktop toolbar now carries a compact
+ * segmented prev / next / random cluster next to the ThemePicker. These three
+ * buttons must behave identically to the ←/→/r keyboard shortcuts: each click
+ * goes through the SAME `stepTheme` / `randomTheme` handlers, so clicking them
+ * must move the COMMITTED theme token (`--resume-bg`). The cluster is desktop-
+ * only (on mobile it lives in the hamburger sheet), so these run on desktop.
+ */
+const readResumeBg = (page: import('@playwright/test').Page) =>
+  page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--resume-bg').trim(),
+  );
+
+test('the inline Next button commits a new theme token, Previous steps back (#254)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile === true, 'inline stepper is desktop-only; mobile uses the hamburger sheet');
+  await waitForThemesReady(page);
+
+  const stepper = page.locator('.studio__toolbar .theme-stepper');
+  await expect(stepper).toBeVisible();
+
+  const before = await readResumeBg(page);
+
+  // Clicking Next must move the committed theme. The 350ms arrow-commit
+  // debounce is shared with the keyboard path, so poll for the flushed value.
+  await page.getByRole('button', { name: /^Next theme$/ }).click();
+  await expect.poll(async () => readResumeBg(page), { timeout: 3_000 }).not.toBe(before);
+  const afterNext = await readResumeBg(page);
+
+  // Clicking Previous steps the committed theme again (and, since Next moved
+  // exactly one step, lands back on the starting theme's token).
+  await page.getByRole('button', { name: /^Previous theme$/ }).click();
+  await expect.poll(async () => readResumeBg(page), { timeout: 3_000 }).not.toBe(afterNext);
+  expect(await readResumeBg(page)).toBe(before);
+});
+
+test('the inline Random button commits a different theme token (#254)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile === true, 'inline stepper is desktop-only; mobile uses the hamburger sheet');
+  await waitForThemesReady(page);
+
+  const before = await readResumeBg(page);
+  await page.getByRole('button', { name: /^Random theme$/ }).click();
+  await expect.poll(async () => readResumeBg(page), { timeout: 3_000 }).not.toBe(before);
+});
+
 test('the preview header shows exactly ONE WCAG pill — collapsed worst-case (#130)', async ({
   page,
 }) => {
