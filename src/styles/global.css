@@ -1372,6 +1372,109 @@ body[data-app-phase='workbench'] .app-header {
     flex-shrink: 0;
     margin-left: auto;
   }
+
+  /* Establish a positioning context on the mobile top bar so the first-run
+     coachmark (#256) can anchor as an `absolute` overlay under the hamburger
+     without affecting the toolbar's own (static, #235) flow. This only applies
+     at ≤ 640px where the toolbar carries the hamburger; it does NOT touch the
+     desktop sticky toolbar. */
+  .studio__toolbar {
+    position: relative;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Mobile menu coachmark (#256).                                       */
+/*                                                                     */
+/* A one-time, mobile-only first-run hint that the hamburger holds the */
+/* toolbar (export / themes / settings). It is an `absolute` OVERLAY   */
+/* anchored to the bottom-right of the mobile top bar, under the       */
+/* hamburger — out of flow, so it adds NOTHING to the toolbar height   */
+/* (the iPhone-13 < 100px invariant in mobile-toolbar.spec.ts holds)   */
+/* and overlaps nothing (the inline ThemePicker is on the LEFT).       */
+/* Colors come from the AAA `--ui-*` token system; no inline styles    */
+/* (CSP). The entrance animation is gated behind                       */
+/* prefers-reduced-motion: no-preference so opt-out users get a static */
+/* hint.                                                               */
+/* ------------------------------------------------------------------ */
+.menu-hint {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: var(--space-2);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: min(18rem, calc(100vw - 2 * var(--space-3)));
+  padding: 0.45rem 0.45rem 0.45rem 0.7rem;
+  color: var(--ui-accent-contrast);
+  background: var(--ui-accent);
+  border: 1px solid var(--ui-accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+}
+
+/* The little pointer connecting the hint back up to the hamburger. A rotated
+   square sharing the bubble's background, tucked under the top edge and
+   aligned near the right where the hamburger sits. `aria-hidden` on the JSX. */
+.menu-hint__arrow {
+  position: absolute;
+  top: -5px;
+  right: 14px;
+  width: 10px;
+  height: 10px;
+  background: var(--ui-accent);
+  border-top: 1px solid var(--ui-accent);
+  border-left: 1px solid var(--ui-accent);
+  transform: rotate(45deg);
+}
+
+.menu-hint__text {
+  /* UI copy, not a literal — serif to match the toolbar voice (#165). */
+  font-family: var(--font-serif);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.menu-hint__dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  color: var(--ui-accent-contrast);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.menu-hint__dismiss:hover,
+.menu-hint__dismiss:focus-visible {
+  background: color-mix(in oklch, var(--ui-accent-contrast) 18%, transparent);
+  border-color: color-mix(in oklch, var(--ui-accent-contrast) 35%, transparent);
+}
+
+/* Entrance + a gentle attention pulse — motion ONLY for users who haven't
+   opted out (constraint #7). No animation is applied outside this block. */
+@media (prefers-reduced-motion: no-preference) {
+  .menu-hint {
+    animation: menu-hint-in 220ms ease-out both;
+  }
+
+  @keyframes menu-hint-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
 
 /* The exit-ATS pill — a quiet but persistent affordance next to the ATS

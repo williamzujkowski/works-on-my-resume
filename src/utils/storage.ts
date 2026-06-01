@@ -330,6 +330,51 @@ export function setStoredChromeMode(mode: ChromeMode): void {
 }
 
 /* ------------------------------------------------------------------ */
+/* Mobile menu coachmark — first-run hint (#256)                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Namespaced key for the one-time mobile menu coachmark (#256). On mobile
+ * every primary action (export, themes, settings) lives behind the hamburger;
+ * a bare hamburger doesn't signal that the core verb — export/PDF — is inside
+ * it. The coachmark is shown once, then this flag is set so it NEVER reappears.
+ * Like the other `womr:*` slugs this is a pure UI-progress flag with no
+ * personal data.
+ */
+const MENU_HINT_SEEN_KEY = 'womr:menu-hint-seen';
+
+/**
+ * Read whether the user has already seen/dismissed the mobile menu coachmark.
+ *
+ * Defaults to `false` (not yet seen) when nothing is stored or storage is
+ * unavailable — the hint is a convenience, so a private-browsing visitor who
+ * can't persist the flag simply sees it each fresh session rather than never.
+ */
+export function getMenuHintSeen(): boolean {
+  const store = safeLocalStorage();
+  if (!store) return false;
+  try {
+    return store.getItem(MENU_HINT_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Mark the mobile menu coachmark as seen so it never shows again. Best-effort;
+ * silently no-ops when storage is unavailable.
+ */
+export function setMenuHintSeen(): void {
+  const store = safeLocalStorage();
+  if (!store) return;
+  try {
+    store.setItem(MENU_HINT_SEEN_KEY, '1');
+  } catch {
+    /* no-op: persistence is best-effort only */
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Resume version snapshots (#94)                                      */
 /* ------------------------------------------------------------------ */
 
