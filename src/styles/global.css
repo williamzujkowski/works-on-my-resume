@@ -1402,6 +1402,11 @@ body[data-app-phase='workbench'] .app-header {
   top: calc(100% + var(--space-2));
   right: var(--space-2);
   z-index: 6;
+  /* Informational overlay only — it auto-dismisses on the first hamburger
+     open, so it must NEVER swallow clicks meant for the editor pane header
+     that sits directly behind it (#265). The dismiss button below re-enables
+     pointer events for itself. */
+  pointer-events: none;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -1438,6 +1443,9 @@ body[data-app-phase='workbench'] .app-header {
 }
 
 .menu-hint__dismiss {
+  /* Re-enable interaction for the one control inside the click-through bubble
+     (#265) — the explicit dismiss affordance must stay tappable. */
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
