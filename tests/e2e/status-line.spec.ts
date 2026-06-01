@@ -126,6 +126,26 @@ test('the WCAG segment shows the active theme conformance level (desktop only)',
   );
 });
 
+test('each terse segment carries a sighted-hover title equal to its aria-label (#263)', async ({
+  page,
+}, testInfo) => {
+  test.skip(isMobileProject(testInfo), 'status line is hidden on mobile (#237/#199)');
+  await loadSampleResume(page);
+  const line = await statusLine(page);
+  // The kicker glyphs (Health/Fit/Words) stay terse; the decoder is a `title`
+  // tooltip authored from the SAME string as the aria-label, so a mouse user
+  // hovering "98 MID" / "1.4p" / "487 / 950" / "AAA 6.5:1" gets the plain
+  // reading. Asserting title === aria-label also guards the single-source
+  // invariant against future drift.
+  for (const seg of ['health', 'fit', 'words', 'wcag']) {
+    const value = line.locator(`.studio__statusline-seg--${seg} .studio__statusline-value`);
+    const title = await value.getAttribute('title');
+    const ariaLabel = await value.getAttribute('aria-label');
+    expect(title, `${seg} segment should have a title`).toBeTruthy();
+    expect(title, `${seg} title must equal aria-label (single source)`).toBe(ariaLabel);
+  }
+});
+
 test('the cursor segment updates as the user moves the caret (desktop only)', async ({
   page,
 }, testInfo) => {
