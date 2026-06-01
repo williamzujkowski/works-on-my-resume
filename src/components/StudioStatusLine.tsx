@@ -236,6 +236,22 @@ export default function StudioStatusLine({
   const showCursor = cursorLine !== null && cursorColumn !== null;
   const cursorLabel = showCursor ? `L${cursorLine}:${cursorColumn}` : null;
 
+  /* Plain-language labels for each terse segment. Authored ONCE and fed to
+     BOTH `aria-label` (screen readers) and `title` (sighted mouse hover) so
+     the two can never drift (#263). The kicker glyphs stay terse; the hover
+     tooltip is what decodes `98 MID` / `1.4p` / `487 / 950` for mouse users. */
+  const cursorTitle = showCursor ? `Cursor at line ${cursorLine}, column ${cursorColumn}` : '';
+  const healthTitle =
+    healthScore !== null
+      ? `Resume Health score ${healthScore} out of 100, ${stageGlyph(stage)} stage`
+      : '';
+  const fitTitle =
+    pages > 0
+      ? `Estimated print length: ${(Math.round(pages * 10) / 10).toFixed(1)} pages`
+      : 'Print length not measured yet';
+  const wordsTitle = `${words} of ${wordsTargetCount} target words for a ${wordsPagesTarget} page resume`;
+  const wcagTitle = `WCAG ${level} — worst contrast ${worstRatio.toFixed(1)} to 1`;
+
   /* On mobile we strip down to the three most signal-dense segments. CSS
      handles the actual hiding — we hand each segment a stable class so
      the breakpoint rule has something to target without component-level
@@ -255,10 +271,7 @@ export default function StudioStatusLine({
 
       {cursorLabel && (
         <span className="studio__statusline-seg studio__statusline-seg--cursor">
-          <span
-            className="studio__statusline-value"
-            aria-label={`Cursor at line ${cursorLine}, column ${cursorColumn}`}
-          >
+          <span className="studio__statusline-value" aria-label={cursorTitle} title={cursorTitle}>
             {cursorLabel}
           </span>
         </span>
@@ -275,10 +288,7 @@ export default function StudioStatusLine({
           <span className="studio__statusline-kicker" aria-hidden="true">
             Health
           </span>
-          <span
-            className="studio__statusline-value"
-            aria-label={`Resume Health score ${healthScore} out of 100, ${stageGlyph(stage)} stage`}
-          >
+          <span className="studio__statusline-value" aria-label={healthTitle} title={healthTitle}>
             {healthScore} {stageGlyph(stage)}
           </span>
         </span>
@@ -289,7 +299,9 @@ export default function StudioStatusLine({
           <span className="studio__statusline-kicker" aria-hidden="true">
             Fit
           </span>
-          <span className="studio__statusline-value">{compactPagesLabel(pages)}</span>
+          <span className="studio__statusline-value" aria-label={fitTitle} title={fitTitle}>
+            {compactPagesLabel(pages)}
+          </span>
         </span>
       )}
 
@@ -300,10 +312,7 @@ export default function StudioStatusLine({
           <span className="studio__statusline-kicker" aria-hidden="true">
             Words
           </span>
-          <span
-            className="studio__statusline-value"
-            aria-label={`${words} of ${wordsTargetCount} target words for a ${wordsPagesTarget} page resume`}
-          >
+          <span className="studio__statusline-value" aria-label={wordsTitle} title={wordsTitle}>
             {words} / {wordsTargetCount}
             <span className="studio__statusline-words-suffix" aria-hidden="true">
               {' · '}
@@ -332,10 +341,7 @@ export default function StudioStatusLine({
           level === 'AAA' ? 'aaa' : level === 'AA' ? 'aa' : 'fail'
         }`}
       >
-        <span
-          className="studio__statusline-value"
-          aria-label={`WCAG ${level} — worst contrast ${worstRatio.toFixed(1)} to 1`}
-        >
+        <span className="studio__statusline-value" aria-label={wcagTitle} title={wcagTitle}>
           {level === 'fails AA' ? 'FAIL' : level} {worstRatio.toFixed(1)}:1
         </span>
       </span>
