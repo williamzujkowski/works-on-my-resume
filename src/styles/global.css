@@ -5343,6 +5343,39 @@ body[data-app-phase='hero'] .uploader__actions .btn--primary {
   gap: 0;
 }
 
+/* Off-gate CTA (#255). When draft persistence is OFF the menu pairs the
+   inert trigger with a live "Enable to start saving versions" button plus
+   a privacy note. The note carries AAA contrast via --ui-fg-muted on the
+   drawer surface; the button reuses .btn--primary. The wrapper stacks the
+   trigger row's siblings so the CTA sits beneath the disabled trigger. */
+.snapshots-menu--off {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.snapshots-menu__cta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.snapshots-menu__cta-btn {
+  gap: 0.4rem;
+}
+
+.snapshots-menu__cta-note {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--ui-fg-muted);
+}
+
+.snapshots-menu__cta-note strong {
+  color: var(--ui-fg);
+}
+
 .snapshots-menu__popover {
   position: absolute;
   right: 0;
@@ -6731,16 +6764,6 @@ details.studio__pane--editor {
   color: var(--ui-fg);
   background: color-mix(in oklch, var(--ui-danger) 22%, var(--ui-panel));
   border-color: var(--ui-danger);
-}
-
-.settings-drawer__empty {
-  font-size: 0.8rem;
-  color: var(--ui-fg-muted);
-  line-height: 1.55;
-}
-
-.settings-drawer__empty strong {
-  color: var(--ui-fg);
 }
 
 .settings-drawer__theme-nav {

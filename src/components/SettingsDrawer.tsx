@@ -283,10 +283,13 @@ export default function SettingsDrawer({
             </h3>
             <div className="settings-drawer__group-body">
               {/* Mount SnapshotsMenu unconditionally — when draft autosave is
-                  OFF the menu renders a disabled trigger with the explanatory
-                  privacy tooltip, preserving the discoverability invariant
-                  from #94 (the affordance is visible but inert). When ON it
-                  expands to the full save / list / delete dropdown. */}
+                  OFF the menu renders a disabled trigger plus a one-click CTA
+                  (#255) that flips the SAME #32 opt-in in place, preserving
+                  the discoverability invariant from #94 (the affordance is
+                  visible) while removing the dead-end "go enable it above"
+                  copy. `onEnable` threads the canonical handler straight
+                  down — no parallel flag. When ON it expands to the full
+                  save / list / delete dropdown. */}
               <SnapshotsMenu
                 snapshots={snapshots}
                 enabled={draftEnabled}
@@ -294,13 +297,8 @@ export default function SettingsDrawer({
                 onSave={onSaveSnapshot}
                 onLoad={onLoadSnapshot}
                 onDelete={onDeleteSnapshot}
+                onEnable={() => onDraftEnabledChange(true)}
               />
-              {!draftEnabled && (
-                <p className="settings-drawer__empty">
-                  Enable <strong>Remember this resume on this device</strong> above to save
-                  snapshots — local-only, up to 10 per device.
-                </p>
-              )}
             </div>
           </section>
 
