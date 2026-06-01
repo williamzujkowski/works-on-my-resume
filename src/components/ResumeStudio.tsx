@@ -33,12 +33,14 @@ import {
   clearDraft,
   deleteSnapshot,
   getDraft,
+  getMenuHintSeen,
   getSnapshots,
   getStoredTemplate,
   isDraftPersistenceEnabled,
   saveSnapshot,
   setDraft,
   setDraftPersistenceEnabled,
+  setMenuHintSeen,
   setStoredTemplate,
   setStoredThemeSlug,
   type ResumeSnapshot,
@@ -61,6 +63,7 @@ import TailorForRole from './TailorForRole';
 import AppHero from './AppHero';
 import SettingsDrawer from './SettingsDrawer';
 import MobileToolbarSheet from './MobileToolbarSheet';
+import MobileMenuHint from './MobileMenuHint';
 import Icon from './Icon';
 import Toast from './Toast';
 import { wcagLevel } from '../utils/wcag';
@@ -217,6 +220,18 @@ export default function ResumeStudio() {
      agree. */
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+
+  /* ----- Mobile menu coachmark (#256) -----
+     A one-time, mobile-only first-run hint that the hamburger holds the
+     toolbar (export / themes / settings). It's eligible only when a resume is
+     loaded (the hamburger only exists then) AND the viewport is mobile AND the
+     user hasn't seen/dismissed it before. SSR-safe: default FALSE (hidden) so
+     the server render and first client paint agree; the effect below promotes
+     it after checking `isMobileViewport` + the persisted seen-flag, mirroring
+     the matchMedia pattern used for `isMobileViewport`. Dismissal (first
+     hamburger open OR the explicit "Got it" control) writes `womr:menu-hint-seen`
+     so it NEVER reappears. */
+  const [menuHintVisible, setMenuHintVisible] = useState(false);
 
   /* ----- Mobile-viewport flag (#235) -----
      Drives which mount hosts the heavy toolbar controls: the inline toolbar
@@ -1016,6 +1031,45 @@ export default function ResumeStudio() {
     setMobileMenuOpen(false);
   }, [mobileMenuOpen, isMobileViewport]);
 
+  /* ---------------------------------------------------------------- *
+   * Mobile menu coachmark eligibility (#256).                         *
+   *                                                                   *
+   * Promote the first-run hint to visible only when ALL hold:         *
+   *   - the viewport is mobile (the hamburger only exists there), and *
+   *   - a resume is loaded (the mobile top bar only renders then), and *
+   *   - the persisted seen-flag is NOT set.                           *
+   * SSR-safe: the state defaults to hidden and is promoted here, after *
+   * mount, so the server render and first client paint never disagree. *
+   * Once the user has dismissed it (`menuHintVisible` flipped false by  *
+   * the dismiss handler) we never re-show it within the session — the   *
+   * `getMenuHintSeen()` guard then keeps it off on the next load too.   *
+   * ---------------------------------------------------------------- */
+  useEffect(() => {
+    if (!isMobileViewport || !hasResume) {
+      setMenuHintVisible(false);
+      return;
+    }
+    if (getMenuHintSeen()) return;
+    setMenuHintVisible(true);
+  }, [isMobileViewport, hasResume]);
+
+  /* Dismiss the coachmark and persist the seen-flag so it NEVER returns.
+     Called both from the explicit "Got it" control and from the first
+     hamburger open (the act of opening the menu teaches what the hint was
+     pointing at, so it has served its purpose). Idempotent. */
+  const dismissMenuHint = useCallback(() => {
+    setMenuHintVisible(false);
+    setMenuHintSeen();
+  }, []);
+
+  /* Open the mobile toolbar sheet, self-dismissing the coachmark on the very
+     first open. Used by the hamburger so the hint can't linger once the user
+     has discovered the menu. */
+  const openMobileMenu = useCallback(() => {
+    dismissMenuHint();
+    setMobileMenuOpen(true);
+  }, [dismissMenuHint]);
+
   /* On close of the help overlay, restore focus to whatever opened it.
      After the #128 consolidation the toolbar no longer carries a dedicated
      keyboard-shortcuts icon button — the dialog is opened either from
@@ -1667,10 +1721,16 @@ export default function ResumeStudio() {
             aria-haspopup="dialog"
             aria-expanded={mobileMenuOpen}
             aria-label="More toolbar actions"
-            onClick={() => setMobileMenuOpen(true)}
+            onClick={openMobileMenu}
           >
             <Icon name="menu" />
           </button>
+
+          {/* First-run coachmark (#256). Absolutely positioned overlay anchored
+              under the hamburger (bottom-right of this top bar); out of flow so
+              it adds nothing to the toolbar height and overlaps nothing — the
+              ThemePicker is on the left. Rendered only while eligible. */}
+          {menuHintVisible && <MobileMenuHint onDismiss={dismissMenuHint} />}
         </div>
       )}
 
