@@ -6749,6 +6749,73 @@ details.studio__pane--editor {
   gap: var(--space-2);
 }
 
+/* ------------------------------------------------------------------ */
+/* Inline theme stepper (#254).                                        */
+/*                                                                     */
+/* A compact, icon-only segmented cluster of prev / next / random that */
+/* sits beside the ThemePicker on the DESKTOP toolbar — the visible    */
+/* twin of the ←/→/r shortcuts. It is a SINGLE bordered group: the     */
+/* three icon buttons share one outline and are divided by 1-px        */
+/* hairlines, so it reads as one control and stays dense enough not to */
+/* push the toolbar to a third row at 1280×800 (toolbar-density gate). */
+/* All colour comes from the AAA `--ui-*` tokens. */
+.theme-stepper {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--ui-inset-highlight);
+  overflow: hidden;
+}
+
+.theme-stepper__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.28rem 0.4rem;
+  background: transparent;
+  border: 0;
+  /* Hairline divider between segments, drawn on the leading edge of all
+     but the first button so the group reads as one bordered control. */
+  border-left: 1px solid var(--ui-border);
+  color: var(--ui-fg);
+  cursor: pointer;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease;
+}
+
+.theme-stepper__btn:first-child {
+  border-left: 0;
+}
+
+.theme-stepper__btn:hover {
+  background: var(--ui-panel-hover);
+  color: var(--ui-accent);
+}
+
+.theme-stepper__btn:active {
+  background: var(--ui-panel-hover);
+}
+
+/* Keep the focus ring crisp inside the clipped group — `overflow: hidden`
+   on the container would otherwise shave the outline, so inset it. */
+.theme-stepper__btn:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+/* Comfortable touch target where the stepper renders on coarse pointers
+   (the mobile sheet uses `.settings-drawer__theme-nav`, but guard anyway). */
+@media (pointer: coarse) {
+  .theme-stepper__btn {
+    padding: 0.5rem 0.6rem;
+    min-height: 2.75rem;
+  }
+}
+
 .settings-drawer__hint {
   font-size: 0.74rem;
   color: var(--ui-fg-muted);

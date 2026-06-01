@@ -1512,6 +1512,49 @@ export default function ResumeStudio() {
               onOpenChange={setThemePickerOpen}
             />
 
+            {/* Inline theme stepper (#254) — a compact, icon-only segmented
+                cluster of prev / next / random sitting immediately beside the
+                ThemePicker so the ←/→/r shortcuts have a visible, mouse-driven
+                twin on the DESKTOP toolbar. It reuses the SAME handlers as the
+                keyboard path and the Settings/mobile stepper (`stepTheme`,
+                `randomTheme`), so the 350 ms arrow-commit debounce is shared —
+                no forked dispatch. On mobile this cluster lives in the
+                hamburger sheet instead (the desktop block is `!isMobileViewport`
+                already), so it is not duplicated there. */}
+            <div
+              className="theme-stepper"
+              role="group"
+              aria-label="Step themes"
+            >
+              <button
+                type="button"
+                className="theme-stepper__btn"
+                onClick={() => stepTheme(-1)}
+                aria-label="Previous theme"
+                title="Previous theme (←)"
+              >
+                <Icon name="chevron-left" size={14} />
+              </button>
+              <button
+                type="button"
+                className="theme-stepper__btn"
+                onClick={() => stepTheme(1)}
+                aria-label="Next theme"
+                title="Next theme (→)"
+              >
+                <Icon name="chevron-right" size={14} />
+              </button>
+              <button
+                type="button"
+                className="theme-stepper__btn"
+                onClick={randomTheme}
+                aria-label="Random theme"
+                title="Random theme (r)"
+              >
+                <Icon name="shuffle" size={14} />
+              </button>
+            </div>
+
             {/* Hairline separator between THEME and LAYOUT (#135). */}
             <span className="studio__toolbar-collapsible">
               <span className="studio__toolbar-sep" aria-hidden="true" />
