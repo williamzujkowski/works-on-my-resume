@@ -144,9 +144,7 @@ export default function AppHero({
 
       <p className="app-hero__tagline">
         A Markdown resume renderer for the browser. Type, pick a theme,
-        export a PDF — your file stays on your device. Swap themes with{' '}
-        <kbd>&larr;</kbd> <kbd>&rarr;</kbd>, <kbd>/</kbd> to search,{' '}
-        <kbd>r</kbd> for random.
+        export a PDF — your file stays on your device.
       </p>
 
       {/* "How it works" — three-step microcopy (#173). Lives inside the

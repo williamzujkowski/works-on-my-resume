@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('');
 });
 
-test('the hero is rendered on Phase 1 with title, kbd-chip tagline, and stat counters', async ({
+test('the hero is rendered on Phase 1 with title, clean tagline, and stat counters', async ({
   page,
 }) => {
   const hero = page.locator('.app-hero');
@@ -27,12 +27,14 @@ test('the hero is rendered on Phase 1 with title, kbd-chip tagline, and stat cou
   // The title carries the brand name at display size.
   await expect(hero.getByRole('heading', { name: /works on my resume/i })).toBeVisible();
 
-  // The tagline carries inline <kbd> chips for the headline shortcuts.
-  // Match the actual chip elements so a future copy tweak that loses the
-  // chips would fail this assertion.
-  const heroKbds = hero.locator('kbd');
-  // We render four kbd chips: ←, →, /, r.
-  await expect(heroKbds).toHaveCount(4);
+  // The tagline tells the core write→theme→export story without advertising
+  // theme keyboard shortcuts the user can't yet use (#264) — those are
+  // surfaced contextually once a resume loads (toolbar stepper + Settings
+  // Help). So the empty-state hero carries NO <kbd> chips.
+  await expect(hero.locator('kbd')).toHaveCount(0);
+  await expect(hero.locator('.app-hero__tagline')).toContainText(
+    /your file stays on your device/i,
+  );
 
   // The stat counters: each documented label must be present in the
   // stat-label region. The tagline above also mentions "themes" and
