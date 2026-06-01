@@ -81,6 +81,34 @@ test.describe('mobile (iPhone 13)', () => {
     await expect(page.getByRole('status').filter({ hasText: /tap for export/i })).toHaveCount(0);
   });
 
+  test('the coachmark is click-through and does not block the editor header behind it (#265)', async ({
+    page,
+  }) => {
+    await loadSampleResume(page);
+    await waitForThemesReady(page);
+
+    const hint = page.getByRole('status').filter({ hasText: /tap for export/i });
+    await expect(hint).toBeVisible();
+
+    // The bubble is purely informational (it auto-dismisses on first hamburger
+    // open), so it MUST be click-through — otherwise it swallows clicks meant
+    // for the editor-pane header that sits directly behind it (the #256 flake).
+    await expect(hint).toHaveCSS('pointer-events', 'none');
+    // …but the one control inside it stays live.
+    await expect(hint.getByRole('button', { name: /dismiss menu hint/i })).toHaveCSS(
+      'pointer-events',
+      'auto',
+    );
+
+    // Behavioral proof: the editor-pane summary header sits under the bubble;
+    // toggling the accordion must succeed (this click TIMED OUT before the fix
+    // because the overlay intercepted pointer events). The hint stays visible —
+    // the click passed THROUGH it, it did not open the hamburger.
+    const summary = page.locator('summary.studio__pane-header--summary');
+    await summary.click({ timeout: 5000 });
+    await expect(hint).toBeVisible();
+  });
+
   test('the explicit dismiss control hides the hint and persists the flag', async ({ page }) => {
     await loadSampleResume(page);
     await waitForThemesReady(page);
