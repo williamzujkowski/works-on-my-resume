@@ -247,99 +247,20 @@ function triggerDownload(content: string, filename: string, mimeType: string): v
  *     decorative mono uppercase headings so an exported file prints the same
  *     ATS-plain output the studio's conservative mode produces.
  */
-const STANDALONE_EXPORT_CSS = `
-/* Bare-document framing — the page the resume sheet rests on. */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  padding: 2.5rem 1rem;
-  background: var(--resume-bg, #ffffff);
-  color: var(--resume-fg, #1f2328);
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
-
-/* Center the resume sheet; resume.css owns the sheet's own appearance. */
-.resume-preview {
-  margin-inline: auto;
-}
-
-/* Print: visible page margins live on @page so every page (1, 2, 3, …) gets
-   identical insets. The previous #106 setup pushed the margin onto body
-   padding to let the themed bg bleed to the page edges, but body padding
-   only paints once — multi-page resumes lost their top/bottom margins on
-   every page after page 1 (#133). The themed bleed is preserved by the
-   html-element background rule for theme print mode — the canvas root paints
-   across the @page margin region on modern browsers. */
-@page {
-  size: letter;
-  margin: 0.6in;
-}
-
-/* Multi-page footer (#109) — see src/styles/print.css for the full rationale.
-   Conservative-mode default is "Page X of Y"; theme mode suppresses it; page 1
-   is always blank so single-page resumes show nothing at all. */
-:root {
-  --print-page-footer: 'Page ' counter(page) ' of ' counter(pages);
-}
-
-html:has(body[data-print-mode='theme']) {
-  --print-page-footer: '';
-}
-
-@page {
-  @bottom-right {
-    content: var(--print-page-footer);
-    font: 10pt 'Source Serif 4', Charter, 'Iowan Old Style', Georgia, serif;
-    color: rgb(0 0 0 / 0.6);
-    padding: 0 0.6in 0.4in 0;
-  }
-}
-
-@page :first {
-  @bottom-right {
-    content: none;
-  }
-}
-
-@media print {
-  body {
-    /* No padding here — visible margin lives on @page above (#133). */
-    padding: 0;
-  }
-
-  .resume-preview {
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .resume-preview h1,
-  .resume-preview h2,
-  .resume-preview h3,
-  .resume-preview h4 {
-    page-break-after: avoid;
-    break-after: avoid;
-  }
-
-  .resume-preview li,
-  .resume-preview p,
-  .resume-preview blockquote,
-  .resume-preview pre,
-  .resume-preview table,
-  .resume-preview img {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-
+/**
+ * The mode-branching half of the standalone export's print rules: the
+ * `body[data-print-mode]` cascade that selects Conservative (black-on-white
+ * ATS-plain) vs Theme (the embedded theme's colors) output.
+ *
+ * These rules live inside `@media print` in the downloaded file (interpolated
+ * into `STANDALONE_EXPORT_CSS` below), so a downloaded HTML file is themed when
+ * opened in a browser and mode-dependent only when printed. The preview iframe
+ * re-emits this same block at `@media screen` scope (via the `screenPreview`
+ * flag on `buildStandaloneHtml`) so the Conservative/Themed distinction is
+ * actually visible on screen (#269) — every rule uses `!important`, so emitting
+ * the screen copy last lets the cascade resolve cleanly.
+ */
+const PRINT_MODE_CSS = `
   /* ----------------------------------------------------------------
    * THEME mode — print with the embedded theme's colors. The browser
    * has to be told to actually paint background colors in print.
@@ -482,6 +403,102 @@ html:has(body[data-print-mode='theme']) {
     letter-spacing: 0 !important;
     color: #222 !important;
   }
+`.trim();
+
+const STANDALONE_EXPORT_CSS = `
+/* Bare-document framing — the page the resume sheet rests on. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 2.5rem 1rem;
+  background: var(--resume-bg, #ffffff);
+  color: var(--resume-fg, #1f2328);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Center the resume sheet; resume.css owns the sheet's own appearance. */
+.resume-preview {
+  margin-inline: auto;
+}
+
+/* Print: visible page margins live on @page so every page (1, 2, 3, …) gets
+   identical insets. The previous #106 setup pushed the margin onto body
+   padding to let the themed bg bleed to the page edges, but body padding
+   only paints once — multi-page resumes lost their top/bottom margins on
+   every page after page 1 (#133). The themed bleed is preserved by the
+   html-element background rule for theme print mode — the canvas root paints
+   across the @page margin region on modern browsers. */
+@page {
+  size: letter;
+  margin: 0.6in;
+}
+
+/* Multi-page footer (#109) — see src/styles/print.css for the full rationale.
+   Conservative-mode default is "Page X of Y"; theme mode suppresses it; page 1
+   is always blank so single-page resumes show nothing at all. */
+:root {
+  --print-page-footer: 'Page ' counter(page) ' of ' counter(pages);
+}
+
+html:has(body[data-print-mode='theme']) {
+  --print-page-footer: '';
+}
+
+@page {
+  @bottom-right {
+    content: var(--print-page-footer);
+    font: 10pt 'Source Serif 4', Charter, 'Iowan Old Style', Georgia, serif;
+    color: rgb(0 0 0 / 0.6);
+    padding: 0 0.6in 0.4in 0;
+  }
+}
+
+@page :first {
+  @bottom-right {
+    content: none;
+  }
+}
+
+@media print {
+  body {
+    /* No padding here — visible margin lives on @page above (#133). */
+    padding: 0;
+  }
+
+  .resume-preview {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .resume-preview h1,
+  .resume-preview h2,
+  .resume-preview h3,
+  .resume-preview h4 {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  .resume-preview li,
+  .resume-preview p,
+  .resume-preview blockquote,
+  .resume-preview pre,
+  .resume-preview table,
+  .resume-preview img {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  ${PRINT_MODE_CSS}
 }
 `.trim();
 
@@ -518,6 +535,13 @@ html:has(body[data-print-mode='theme']) {
  *                    safer choice for a downloaded file) prints
  *                    black-on-white ATS-plain; `'theme'` prints with the
  *                    embedded theme's colors.
+ * @param screenPreview When `true`, the `PRINT_MODE_CSS` mode-branching rules
+ *                    are ALSO emitted at `@media screen` scope, so the
+ *                    Conservative/Themed distinction (normally print-only) is
+ *                    visible on screen. Used by the in-app print-preview iframe
+ *                    (#269), which renders SCREEN media. Defaults to `false`,
+ *                    so a downloaded file is byte-for-byte unchanged: themed in
+ *                    a browser, mode-dependent only when actually printed.
  */
 export function buildStandaloneHtml(
   resumeHtml: string,
@@ -525,6 +549,7 @@ export function buildStandaloneHtml(
   frontmatter: ResumeFrontmatter,
   template: ResumeTemplate = DEFAULT_RESUME_TEMPLATE,
   mode: PrintMode = 'conservative',
+  screenPreview = false,
 ): string {
   const name = frontmatter.name?.trim();
   const title = name ? `${name} — Resume` : 'Resume';
@@ -544,6 +569,7 @@ ${themeVars}
 ${resumeCss}
 
 ${STANDALONE_EXPORT_CSS}
+${screenPreview ? `@media screen {\n${PRINT_MODE_CSS}\n}` : ''}
     </style>
   </head>
   <body data-print-mode="${escapeHtml(mode)}">

@@ -238,6 +238,14 @@ test('resume.html export — well-formed, CSP-safe, contact header present, rend
   expect(articleMatch, '<article> block present').not.toBeNull();
   expect(articleMatch![0]).not.toMatch(/\sstyle="/);
 
+  /* ----- Downloads stay print-only (#269) ---------------------------- */
+  /* The print-preview iframe re-emits the mode rules at `@media screen`
+     scope so Conservative/Themed differ ON SCREEN (buildStandaloneHtml's
+     `screenPreview` flag). A DOWNLOADED file must NOT carry that block — it
+     stays themed-in-a-browser, mode-dependent only when printed. Guards
+     against the flag leaking into the download/zip callers. */
+  expect(html).not.toContain('@media screen {');
+
   /* ----- Render round-trip ------------------------------------------- */
   /* Open the saved file in a fresh context, capture console errors, set
      print emulation + theme print mode, and assert the document body and

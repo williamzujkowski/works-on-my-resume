@@ -99,7 +99,14 @@ export default function PrintPreviewDialog({
        memo recomputes (printMode changes, theme changes, etc.) so we never
        leak object URLs over a long-lived modal session. */
   const blobUrl = useMemo(() => {
-    const html = buildStandaloneHtml(parsed.html, theme, parsed.frontmatter, template, printMode);
+    const html = buildStandaloneHtml(
+      parsed.html,
+      theme,
+      parsed.frontmatter,
+      template,
+      printMode,
+      /* screenPreview */ true,
+    );
     const blob = new Blob([html], { type: 'text/html' });
     return URL.createObjectURL(blob);
   }, [parsed.html, parsed.frontmatter, theme, template, printMode]);
