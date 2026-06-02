@@ -55,7 +55,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import type { ParsedResume, PrintMode, ResumeTemplate, ResumeTheme } from '../types';
-import { buildStandaloneHtml } from '../utils/export';
+import { buildPreviewCss, buildStandaloneHtml } from '../utils/export';
 import Icon from './Icon';
 
 /** Selector matching every focusable element for the focus trap. */
@@ -99,17 +99,51 @@ export default function PrintPreviewDialog({
        memo recomputes (printMode changes, theme changes, etc.) so we never
        leak object URLs over a long-lived modal session. */
   const blobUrl = useMemo(() => {
+    // `inlineStyles: false` — the app's strict `style-src` CSP would reject an
+    // inline <style> in this blob document, leaving the preview unstyled
+    // (#269). We ship a bare skeleton and inject the CSS via CSSOM on load
+    // (see `injectPreviewStyles`), which `style-src` does not govern.
     const html = buildStandaloneHtml(
       parsed.html,
       theme,
       parsed.frontmatter,
       template,
       printMode,
-      /* screenPreview */ true,
+      /* inlineStyles */ false,
     );
     const blob = new Blob([html], { type: 'text/html' });
     return URL.createObjectURL(blob);
   }, [parsed.html, parsed.frontmatter, theme, template, printMode]);
+
+  /* The resume stylesheet, rebuilt only when the theme changes. The print mode
+     is selected by the body's `data-print-mode` attribute (baked into the blob
+     HTML), so one stylesheet serves both Conservative and Themed. */
+  const previewCss = useMemo(() => buildPreviewCss(theme), [theme]);
+
+  /* Inject the stylesheet into the freshly-loaded iframe document via a
+     constructable stylesheet. CSSOM-inserted rules are exempt from the
+     `style-src` CSP that blocks a runtime inline <style>, so this is what
+     actually makes the preview render (#269). The iframe is keyed on `blobUrl`
+     and re-created on every mode/theme change, so this `onLoad` re-fires and
+     re-applies the current CSS each time. */
+  const injectPreviewStyles = useCallback(
+    (frame: HTMLIFrameElement) => {
+      // The sheet MUST be constructed in the iframe's own realm — a sheet from
+      // the parent realm throws when adopted into the frame's document.
+      const win = frame.contentWindow as (Window & typeof globalThis) | null;
+      const doc = frame.contentDocument;
+      if (!win || !doc) return;
+      try {
+        const sheet = new win.CSSStyleSheet();
+        sheet.replaceSync(previewCss);
+        doc.adoptedStyleSheets = [sheet];
+      } catch {
+        /* A browser without constructable-stylesheet support degrades to the
+           unstyled skeleton — acceptable for a preview-only affordance. */
+      }
+    },
+    [previewCss],
+  );
 
   /* Revoke the Blob URL when the memo recomputes (the previous URL becomes
      orphaned) and on unmount. The cleanup runs BEFORE the next effect, so
@@ -271,6 +305,7 @@ export default function PrintPreviewDialog({
             title={frameTitle}
             sandbox="allow-same-origin"
             data-testid="print-preview-frame"
+            onLoad={(e) => injectPreviewStyles(e.currentTarget)}
           />
         </div>
 

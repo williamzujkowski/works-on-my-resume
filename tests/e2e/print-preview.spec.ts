@@ -190,47 +190,47 @@ test('toggling the print-mode radio updates body[data-print-mode] inside the ifr
 });
 
 /**
- * Pull the inlined `<style>` text out of the preview iframe's standalone
- * document. The iframe is a same-origin blob, so `contentDocument` is
- * reachable; the standalone export inlines all CSS in a single `<style>`.
+ * Read the COMPUTED background color of the `.resume-preview` surface inside
+ * the preview iframe.
  *
- * Why assert on the CSS text rather than computed colors? The standalone
- * document's inline `<style>` is rejected by the app's auto-generated CSP
- * (`style-src 'self' '<page-hashes>'`; the blob's inline-style hash is not in
- * the allow-list) in the built `astro preview` server the e2e suite runs
- * against, so `getComputedStyle` inside the blob reads UA defaults regardless
- * of mode — it cannot witness #269 here. The CSS *text* the iframe was handed
- * is the deterministic, CSP-independent artifact: it is exactly what the
- * browser paints wherever the inline style is permitted (verified by hand —
- * the same document rendered outside the CSP shows Conservative white-on-black
- * and Themed in the embedded theme's dark colours). So we assert on the rules.
+ * #269 made this assertable: the preview document's runtime inline `<style>`
+ * is rejected by the app's strict `style-src` CSP (no `'unsafe-inline'`), so it
+ * USED to render unstyled — `getComputedStyle` read UA defaults regardless of
+ * mode. The fix injects the stylesheet via a constructable stylesheet
+ * (`adoptedStyleSheets`), which `style-src` does not govern, so the styles now
+ * actually apply and the computed colors are real — including under the built
+ * `astro preview` server this suite runs against. We read through the iframe's
+ * own `contentWindow.getComputedStyle` since the element lives in that realm.
  */
-async function readPreviewStyleText(page: Page): Promise<string> {
+async function readPreviewSurfaceBg(page: Page): Promise<string> {
   return page.evaluate(() => {
     const iframe = document.querySelector<HTMLIFrameElement>(
       '[data-testid="print-preview-frame"]',
     );
-    return iframe?.contentDocument?.querySelector('style')?.textContent ?? '';
+    const win = iframe?.contentWindow;
+    const surface = iframe?.contentDocument?.querySelector('.resume-preview');
+    if (!win || !surface) return '';
+    return win.getComputedStyle(surface).backgroundColor;
   });
 }
 
-test('the preview iframe carries screen-scoped, mode-distinct paint rules (#269)', async ({
+test('the preview iframe renders Conservative and Themed with visibly different surfaces (#269)', async ({
   page,
   isMobile,
 }) => {
-  // Regression for #269: the Conservative/Themed distinction lived ONLY in
-  // `@media print`, so the on-screen preview iframe (SCREEN media) rendered the
-  // themed colours in BOTH modes — toggling the radio changed nothing visible.
-  // The fix re-emits the mode rules at `@media screen` scope for the preview
-  // build only (buildStandaloneHtml's `screenPreview` flag). This test pins
-  // that the preview document (a) carries an `@media screen` block, and (b)
-  // that block paints Conservative and Themed DIFFERENTLY — Conservative forces
-  // `.resume-preview { background:#ffffff; color:#000 }`, Themed keeps the
-  // theme's `--resume-bg`. With Dracula (a dark theme, NOT white) the two are
-  // unambiguously distinct.
+  // Regression for #269. TWO bugs, one symptom ("themed doesn't apply a theme"):
+  //   1. The preview document's runtime inline <style> is rejected by the app's
+  //      strict `style-src` CSP, so the iframe rendered UNSTYLED — no theme ever
+  //      appeared. Fixed by injecting the CSS via a constructable stylesheet
+  //      (CSSOM is exempt from style-src).
+  //   2. The Conservative/Themed distinction lived only in `@media print`, so on
+  //      screen both modes looked the same. Fixed by emitting the mode rules at
+  //      `@media screen` in the injected sheet.
+  // This asserts the OBSERVABLE outcome: the rendered surface is white in
+  // Conservative and the theme's (dark) color in Themed — and the two differ.
   //
-  // Desktop-project concern; the contract is the same on mobile but the cramped
-  // modal makes the toolbar trigger flow noisier, so it's covered once here.
+  // Desktop-project concern; the cramped mobile modal makes the trigger flow
+  // noisier, so the render contract is covered once here.
   test.skip(isMobile === true, 'screen-render contract verified on desktop');
 
   await page.goto('?theme=dracula&layout=classic');
@@ -240,70 +240,25 @@ test('the preview iframe carries screen-scoped, mode-distinct paint rules (#269)
   await openPrintPreview(page);
   await waitForPreviewFrame(page);
 
-  // Conservative is the default mode.
-  await expect
-    .poll(async () =>
-      page.evaluate(() => {
-        const iframe = document.querySelector<HTMLIFrameElement>(
-          '[data-testid="print-preview-frame"]',
-        );
-        return iframe?.contentDocument?.body?.dataset.printMode ?? null;
-      }),
-    )
-    .toBe('conservative');
+  // Conservative (default): the injected stylesheet forces white paper. Poll —
+  // the CSS is applied in the iframe's `onLoad`, a tick after the frame mounts.
+  await expect.poll(() => readPreviewSurfaceBg(page), { timeout: 5_000 }).toBe('rgb(255, 255, 255)');
+  const conservativeBg = await readPreviewSurfaceBg(page);
 
-  const styleText = await readPreviewStyleText(page);
-
-  // (a) The preview build re-emits the mode rules at SCREEN scope — the whole
-  //     point of #269. A downloaded file (screenPreview=false) never has this.
-  expect(styleText).toContain('@media screen {');
-
-  // (b) Inside that screen block, Conservative and Themed paint .resume-preview
-  //     differently. Reduce the screen block to just its rules and assert both
-  //     branches are present and divergent.
-  const screenBlock = styleText.slice(styleText.lastIndexOf('@media screen {'));
-  // Conservative: forced white paper, black ink.
-  expect(screenBlock).toMatch(
-    /body:not\(\[data-print-mode='theme'\]\) \.resume-preview \{[^}]*background: #ffffff !important/,
-  );
-  expect(screenBlock).toMatch(
-    /body:not\(\[data-print-mode='theme'\]\) \.resume-preview \{[^}]*color: #000 !important/,
-  );
-  // Themed: keep the embedded theme's surface (Dracula's dark --resume-bg).
-  expect(screenBlock).toMatch(
-    /body\[data-print-mode='theme'\] \.resume-preview \{[^}]*background: var\(--resume-bg, #ffffff\) !important/,
-  );
-  // And the two backgrounds are NOT the same paint — the bug was them matching.
-  expect('#ffffff').not.toBe('var(--resume-bg, #ffffff)');
-
-  // Flip to Themed: the blob (and iframe) recreate, the body mode attribute
-  // flips, and the SAME divergent screen rules ride along (they are emitted for
-  // both modes; the body attribute selects which branch paints).
+  // Flip to Themed — the iframe recreates and re-injects with the body's new
+  // `data-print-mode='theme'`, so the themed branch paints.
   const themed = page.getByRole('radio', { name: /themed/i });
   await themed.dispatchEvent('click');
   await expect(themed).toBeChecked();
-  await expect
-    .poll(
-      async () =>
-        page.evaluate(() => {
-          const iframe = document.querySelector<HTMLIFrameElement>(
-            '[data-testid="print-preview-frame"]',
-          );
-          return iframe?.contentDocument?.body?.dataset.printMode ?? null;
-        }),
-      { timeout: 5_000 },
-    )
-    .toBe('theme');
-
   await waitForPreviewFrame(page);
-  const themedStyleText = await readPreviewStyleText(page);
-  expect(themedStyleText).toContain('@media screen {');
-  // In Themed, the body[data-print-mode='theme'] branch is the one that now
-  // matches the document body, so the themed surface paints — distinct from the
-  // Conservative white the previous frame would have shown.
-  expect(themedStyleText).toMatch(
-    /body\[data-print-mode='theme'\] \.resume-preview \{[^}]*background: var\(--resume-bg, #ffffff\) !important/,
-  );
+
+  // Themed renders Dracula's dark surface — NOT white, and != Conservative.
+  // (The bug was the two modes painting identically.)
+  await expect
+    .poll(() => readPreviewSurfaceBg(page), { timeout: 5_000 })
+    .not.toBe('rgb(255, 255, 255)');
+  const themedBg = await readPreviewSurfaceBg(page);
+  expect(themedBg).not.toBe(conservativeBg);
 });
 
 test('clicking Save as PDF inside the modal triggers window.print and closes the modal', async ({
